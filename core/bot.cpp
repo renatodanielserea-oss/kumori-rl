@@ -36,6 +36,11 @@ bool Bot::start() {
     printf("[kumori] virtual Xbox controller connected\n");
 
     humanizer_ = Humanizer(config_.humanization);
+
+    if (!overlay_.initialize()) {
+        printf("[kumori] warning: overlay failed to init (non-fatal)\n");
+    }
+
     running_ = true;
     last_tick_ = std::chrono::high_resolution_clock::now();
 
@@ -45,6 +50,7 @@ bool Bot::start() {
 
 void Bot::stop() {
     running_ = false;
+    overlay_.shutdown();
     controller_.release();
     controller_.shutdown();
     reader_.detach();
@@ -75,16 +81,41 @@ void Bot::tick() {
     prediction_ = PhysicsSim::predict_ball(state_.ball, 4.f);
 
     // Get strategic decision
-    Decision decision = strategy_.decide(state_, prediction_);
+    last_decision_ = strategy_.decide(state_, prediction_);
 
     // Execute the decision
-    ControllerInput raw_input = execute(decision);
+    ControllerInput raw_input = execute(last_decision_);
 
     // Humanize the input
     ControllerInput final_input = humanizer_.humanize(raw_input, state_, dt);
 
     // Send to virtual controller
     controller_.send(final_input);
+
+    // Update overlay
+    overlay_.process_messages();
+    if (GetAsyncKeyState(VK_INSERT) & 1) {
+        overlay_.toggle_visibility();
+    }
+
+    OverlayState os;
+    os.current_action = last_decision_.action;
+    os.urgency        = last_decision_.urgency;
+    os.confidence     = last_decision_.confidence;
+    os.boost          = state_.local_car.boost;
+    os.speed          = state_.local_car.velocity.length();
+    os.ball_dist      = state_.local_car.position.dist(state_.ball.position);
+    os.on_ground      = state_.local_car.on_ground;
+    os.has_flip        = state_.local_car.has_flip;
+    os.supersonic     = state_.local_car.supersonic;
+    os.mechanic_name  = active_mechanic_ ? active_mechanic_->name() : "None";
+    os.reaction_ms    = config_.humanization.reaction_time_mean * 1000.f;
+    os.our_score      = state_.our_score;
+    os.their_score    = state_.their_score;
+    os.game_time      = state_.game_time;
+    os.is_kickoff     = state_.is_kickoff;
+    os.input          = final_input;
+    overlay_.render(os);
 }
 
 void Bot::run() {

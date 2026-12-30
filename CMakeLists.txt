@@ -17,6 +17,7 @@ file(GLOB_RECURSE SOURCES
     "humanization/*.cpp"
     "memory/*.cpp"
     "input/*.cpp"
+    "overlay/*.cpp"
     "math/*.cpp"
     "main.cpp"
 )
@@ -24,4 +25,4 @@ file(GLOB_RECURSE SOURCES
 add_executable(kumori ${SOURCES})
 target_include_directories(kumori PRIVATE ${CMAKE_SOURCE_DIR})
 target_compile_definitions(kumori PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
-target_link_libraries(kumori PRIVATE setupapi hid)
+target_link_libraries(kumori PRIVATE setupapi hid d2d1 dwrite)

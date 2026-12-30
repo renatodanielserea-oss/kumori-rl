@@ -7,6 +7,7 @@
 #include "mechanics/mechanic.h"
 #include "memory/reader.h"
 #include "input/controller.h"
+#include "overlay/overlay.h"
 #include <memory>
 #include <chrono>
 
@@ -52,8 +53,10 @@ private:
     GameState state_;
     BallPrediction prediction_;
 
+    Overlay overlay_;
     std::unique_ptr<Mechanic> active_mechanic_;
     Action current_action_ = Action::Wait;
+    Decision last_decision_;
 
     bool running_ = false;
     std::chrono::high_resolution_clock::time_point last_tick_;
