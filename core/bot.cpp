@@ -37,6 +37,48 @@ bool Bot::start() {
 
     humanizer_ = Humanizer(config_.humanization);
 
+    // Sync initial overlay settings from config
+    overlay_.settings().enable_aerials       = config_.enable_aerials;
+    overlay_.settings().enable_flip_resets    = config_.enable_flip_resets;
+    overlay_.settings().enable_ceiling_shots  = config_.enable_ceiling_shots;
+    overlay_.settings().enable_double_taps    = config_.enable_double_taps;
+    overlay_.settings().enable_dribble        = config_.enable_dribble;
+    overlay_.settings().enable_flicks         = config_.enable_flicks;
+    overlay_.settings().enable_speed_flips    = config_.enable_speed_flips;
+    overlay_.settings().enable_wave_dashes    = config_.enable_wave_dashes;
+    overlay_.settings().enable_half_flips     = config_.enable_half_flips;
+    overlay_.settings().aggression            = config_.aggression;
+    overlay_.settings().reaction_time_base    = config_.humanization.reaction_time_base;
+    overlay_.settings().reaction_time_var     = config_.humanization.reaction_time_var;
+    overlay_.settings().input_noise           = config_.humanization.input_noise;
+    overlay_.settings().steer_smoothing       = config_.humanization.steer_smoothing;
+    overlay_.settings().mistake_chance         = config_.humanization.mistake_chance;
+    overlay_.settings().whiff_chance           = config_.humanization.whiff_chance;
+    overlay_.settings().boost_waste_chance     = config_.humanization.boost_waste_chance;
+    overlay_.settings().enable_whiffs          = config_.humanization.enable_whiffs;
+
+    overlay_.set_settings_callback([this](const OverlaySettings& s) {
+        config_.enable_aerials       = s.enable_aerials;
+        config_.enable_flip_resets   = s.enable_flip_resets;
+        config_.enable_ceiling_shots = s.enable_ceiling_shots;
+        config_.enable_double_taps   = s.enable_double_taps;
+        config_.enable_dribble       = s.enable_dribble;
+        config_.enable_flicks        = s.enable_flicks;
+        config_.enable_speed_flips   = s.enable_speed_flips;
+        config_.enable_wave_dashes   = s.enable_wave_dashes;
+        config_.enable_half_flips    = s.enable_half_flips;
+        config_.aggression           = s.aggression;
+        config_.humanization.reaction_time_base  = s.reaction_time_base;
+        config_.humanization.reaction_time_var   = s.reaction_time_var;
+        config_.humanization.input_noise         = s.input_noise;
+        config_.humanization.steer_smoothing     = s.steer_smoothing;
+        config_.humanization.mistake_chance       = s.mistake_chance;
+        config_.humanization.whiff_chance         = s.whiff_chance;
+        config_.humanization.boost_waste_chance   = s.boost_waste_chance;
+        config_.humanization.enable_whiffs        = s.enable_whiffs;
+        humanizer_.set_config(config_.humanization);
+    });
+
     if (!overlay_.initialize()) {
         printf("[kumori] warning: overlay failed to init (non-fatal)\n");
     }
@@ -92,10 +134,18 @@ void Bot::tick() {
     // Send to virtual controller
     controller_.send(final_input);
 
-    // Update overlay
+    // Update overlay + hotkeys
     overlay_.process_messages();
     if (GetAsyncKeyState(VK_INSERT) & 1) {
         overlay_.toggle_visibility();
+    }
+    if (GetAsyncKeyState(VK_HOME) & 1) {
+        overlay_.toggle_interactable();
+    }
+    if (GetAsyncKeyState(VK_END) & 1) {
+        printf("[kumori] emergency stop\n");
+        running_ = false;
+        return;
     }
 
     OverlayState os;
