@@ -1,0 +1,121 @@
+kumori-wz — MW4 / Warzone External
+====================================
+
+WHAT THIS IS
+------------
+External cheat for Call of Duty: MW4 / Warzone (free mode).
+Reads game memory out-of-process, draws via DirectX11 overlay,
+moves aim via SendInput mouse calls.
+
+FEATURES
+--------
+- Aimbot: FOV-based targeting, bone selection, dynamic smoothing,
+  sticky targets, visibility check, humanized aim paths
+- ESP: 2D boxes with corner accents, skeleton, snaplines, head dots,
+  player names, distance, color-coded by visibility
+- Radar: minimap overlay with enemy dots, rotated to player view
+- No Recoil: frame-delta recoil compensation with adjustable strength
+- Humanization: Bezier-curve aim paths, noise injection, micro
+  corrections, overshoot simulation, reaction time variance
+- Hotkeys: per-feature toggles, panic kill switch
+- Presets: --legit (conservative) and --rage (max, not recommended)
+
+PREREQUISITES
+-------------
+1. Windows 10/11 x64
+2. Visual Studio 2022 with C++ desktop workload
+3. CMake 3.20+
+4. DirectX 11 SDK (included with Windows SDK)
+5. Game running (cod.exe) — Epic Games or Battle.net version
+
+BUILD
+-----
+    cd warzone
+    mkdir build
+    cd build
+    cmake .. -G "Visual Studio 17 2022" -A x64
+    cmake --build . --config Release
+
+OUTPUT: build/bin/Release/kumori-wz.exe
+
+RUNNING
+-------
+1. Launch MW4 / Warzone
+2. Run kumori-wz.exe as Administrator
+3. The overlay appears over the game window
+
+    kumori-wz.exe              # all features, default settings
+    kumori-wz.exe --legit      # conservative: low fov, high smooth, chest aim
+    kumori-wz.exe --esp-only   # ESP + radar only, no aim assist
+    kumori-wz.exe --no-radar   # everything except radar
+    kumori-wz.exe --fov 10 --smooth 8  # custom aimbot settings
+
+CRITICAL: UPDATING OFFSETS
+--------------------------
+The game encrypts pointers and changes memory layout with every patch.
+You MUST update memory/offsets.h before the cheat will work.
+
+How to get offsets:
+1. Use a pointer scanner / Reclass / IDA to find:
+   - client_info pointer and client_base
+   - Entity list base and stride
+   - Bone base address
+   - RefDef (view matrix) address
+   - Camera base
+   - Name array
+   - Local player index
+2. Update all values in memory/offsets.h
+3. Update the position decryption routine in game_reader.cpp
+   (IW engine encrypts entity positions — the routine changes per patch)
+4. Update pattern signatures if base address scanning fails
+
+The bone indices (bone namespace) are usually stable across patches.
+
+ANTI-CHEAT NOTES
+-----------------
+RICOCHET is a kernel-level anti-cheat. The default usermode RPM
+reader WILL get detected eventually.
+
+For better longevity:
+- Replace reader.cpp with a kernel driver implementation
+  (the MemoryReader interface is abstract — just implement it)
+- Use direct syscalls instead of WinAPI RPM
+- Or use a DMA card (PCILeech) for hardware-level reads
+- Randomize overlay window class name and title
+- Don't run with debugger attached
+- Keep humanization ON — RICOCHET does server-side stat analysis
+
+The overlay uses a standard transparent D3D11 window (WS_EX_TRANSPARENT).
+This is a common pattern and not flagged by itself, but the window
+class name should be randomized in production.
+
+SendInput mouse movement is legitimate API usage and is not flagged.
+If concerned, use a virtual HID device (similar to ViGEmBus) or
+raw mouse input injection.
+
+ARCHITECTURE
+------------
+    main.cpp                  Entry point, CLI parsing, presets
+    core/
+      engine.h/cpp            Main loop: read → process → render
+      game_state.h            Player, camera, refdef structures
+      game_reader.h/cpp       Reads game state from memory
+      w2s.h                   World-to-screen projection
+    features/
+      aimbot.h/cpp            FOV targeting, bone selection, smoothing
+      esp.h/cpp               Boxes, skeleton, snaplines, info text
+      radar.h/cpp             Minimap with enemy positions
+      no_recoil.h/cpp         Frame-delta recoil compensation
+    humanization/
+      humanizer.h/cpp         Bezier aim, noise, overshoot, micro-correct
+    overlay/
+      overlay.h/cpp           DX11 transparent overlay + draw primitives
+    input/
+      mouse.h/cpp             SendInput mouse movement
+    memory/
+      reader.h/cpp            Abstract reader + RPM implementation
+      offsets.h               Game offsets (UPDATE EVERY PATCH)
+    config/
+      settings.h              All feature settings and defaults
+    math/
+      vec.h                   Vec2/Vec3/Vec4/Matrix types
