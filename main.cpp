@@ -25,6 +25,7 @@ void print_config(const kumori::BotConfig& cfg) {
     printf("    Flicks:        %s\n", cfg.enable_flicks ? "ON" : "OFF");
     printf("    Speed flips:   %s\n", cfg.enable_speed_flips ? "ON" : "OFF");
     printf("    Wave dashes:   %s\n", cfg.enable_wave_dashes ? "ON" : "OFF");
+    printf("    Half flips:    %s\n", cfg.enable_half_flips ? "ON" : "OFF");
     printf("    Aggression:    %.0f%%\n", cfg.aggression * 100.f);
     printf("    Reaction time: %.0fms +/- %.0fms\n",
            cfg.humanization.reaction_time_base * 1000.f,
@@ -48,6 +49,8 @@ int main(int argc, char* argv[]) {
         else if (arg == "--no-dribble")   config.enable_dribble = false;
         else if (arg == "--no-flicks")    config.enable_flicks = false;
         else if (arg == "--no-speedflip") config.enable_speed_flips = false;
+        else if (arg == "--no-wavedash") config.enable_wave_dashes = false;
+        else if (arg == "--no-halfflip") config.enable_half_flips = false;
         else if (arg == "--passive")      config.aggression = 0.3f;
         else if (arg == "--aggressive")   config.aggression = 0.9f;
         else if (arg == "--inhuman") {
@@ -67,6 +70,8 @@ int main(int argc, char* argv[]) {
             printf("  --no-dribble     Disable dribbling\n");
             printf("  --no-flicks      Disable flick mechanics\n");
             printf("  --no-speedflip   Disable speed flips\n");
+            printf("  --no-wavedash    Disable wave dashes\n");
+            printf("  --no-halfflip    Disable half flips\n");
             printf("  --passive        Lower aggression (30%%)\n");
             printf("  --aggressive     Higher aggression (90%%)\n");
             printf("  --inhuman        Disable humanization (for testing)\n");

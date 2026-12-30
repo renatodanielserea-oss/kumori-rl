@@ -87,6 +87,17 @@ bool MemoryReader::read_game_state(GameState& out) {
     out.teammates.clear();
     out.opponents.clear();
 
+    // Find local player's car via PlayerController → Pawn
+    uintptr_t owning_game = read<uintptr_t>(uworld + offsets::UWORLD_OWNING_GAME);
+    uintptr_t local_pawn = 0;
+    if (owning_game && offsets::PC_LOCAL_PLAYER != 0) {
+        uintptr_t local_pc = read_chain(owning_game, {offsets::PC_LOCAL_PLAYER});
+        if (local_pc) {
+            local_pawn = read<uintptr_t>(local_pc + offsets::PC_PAWN);
+        }
+    }
+
+    int local_index = -1;
     for (int i = 0; i < cars_count && i < 8; i++) {
         uintptr_t car_ptr = read<uintptr_t>(cars_data + i * sizeof(uintptr_t));
         if (!car_ptr) continue;
@@ -94,23 +105,30 @@ bool MemoryReader::read_game_state(GameState& out) {
         CarState car;
         if (!read_car(car_ptr, car)) continue;
 
-        // Determine if this is our car
-        // The local player's car can be identified by checking PlayerState → bIsLocalPlayer
-        // For simplicity, first car with matching team and closest to camera is ours
-        // In practice, you'd check the local PlayerController's Pawn
-        uintptr_t player_state = read<uintptr_t>(car_ptr + offsets::CAR_PLAYER_STATE);
+        bool is_local = false;
+        if (local_pawn && car_ptr == local_pawn) {
+            is_local = true;
+        } else if (offsets::CAR_IS_LOCAL_PLAYER != 0) {
+            uintptr_t ps = read<uintptr_t>(car_ptr + offsets::CAR_PLAYER_STATE);
+            if (ps) is_local = read<uint8_t>(ps + offsets::CAR_IS_LOCAL_PLAYER) != 0;
+        } else {
+            is_local = (i == 0); // fallback if offsets not filled
+        }
 
-        // Check if local — this needs the local player controller check
-        // Placeholder: first car of our team is assumed to be us
-        bool is_local = (i == 0); // FIXME: properly detect local car
-
-        if (is_local) {
+        if (is_local && local_index == -1) {
             out.local_car = car;
-        } else if (car.team == out.local_car.team) {
+            local_index = i;
+        } else if (local_index >= 0 && car.team == out.local_car.team) {
             out.teammates.push_back(car);
         } else {
             out.opponents.push_back(car);
         }
+    }
+
+    // If no local player found, fail gracefully
+    if (local_index == -1 && cars_count > 0) {
+        uintptr_t car_ptr = read<uintptr_t>(cars_data);
+        if (car_ptr) read_car(car_ptr, out.local_car);
     }
 
     // Read game info

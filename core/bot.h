@@ -22,6 +22,7 @@ struct BotConfig {
     bool enable_flicks       = true;
     bool enable_speed_flips  = true;
     bool enable_wave_dashes  = true;
+    bool enable_half_flips   = true;
     float aggression         = 0.7f;  // 0=passive, 1=full send
 };
 
