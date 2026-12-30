@@ -1,0 +1,123 @@
+kumori-rl — Rocket League Auto-Play Bot
+=======================================
+
+WHAT THIS IS
+------------
+External bot that takes over your controller inputs in Rocket League.
+It reads game memory out-of-process and feeds inputs through a virtual
+Xbox controller (ViGEmBus). Your account, your car, your rank.
+
+FEATURES
+--------
+- SSL-level decision making (rotation, challenges, positioning)
+- All mechanics: aerials, fast aerials, speed flips, wave dashes,
+  half flips, dribbling, flicks (front/45/musty/breezi),
+  ceiling shots, double taps, flip resets
+- Humanization: reaction time variance, input smoothing, slight
+  errors, natural camera toggling, controller deadzone simulation
+- Configurable: toggle individual mechanics, adjust aggression
+
+PREREQUISITES
+-------------
+1. Windows 10/11 x64
+2. Visual Studio 2022 with C++ desktop workload
+3. CMake 3.20+
+4. ViGEmBus driver — install from:
+   https://github.com/nefarius/ViGEmBus/releases
+   (this creates the virtual Xbox controller)
+5. ViGEmClient SDK — download from:
+   https://github.com/nefarius/ViGEmClient/releases
+   Place ViGEmClient.dll next to the built .exe
+
+BUILD
+-----
+    mkdir build
+    cd build
+    cmake .. -G "Visual Studio 17 2022" -A x64
+    cmake --build . --config Release
+
+OUTPUT: build/bin/Release/kumori.exe
+
+RUNNING
+-------
+1. Launch Rocket League (Epic Games version)
+2. Run kumori.exe as Administrator
+3. Queue for a match — the bot takes over when the match starts
+4. Press Ctrl+C to stop
+
+    kumori.exe                  # default: all mechanics, 70% aggression
+    kumori.exe --aggressive     # 90% aggression, more challenges
+    kumori.exe --passive        # 30% aggression, safer rotations
+    kumori.exe --no-resets      # disable flip resets
+    kumori.exe --inhuman        # disable humanization (for testing)
+
+CRITICAL: UPDATING OFFSETS
+--------------------------
+Every time Rocket League updates, the memory layout changes.
+You MUST update memory/offsets.h before the bot will work.
+
+How to get offsets:
+1. Use Dumper-7 (https://github.com/Developer-DX/Dumper-7) to dump
+   the RL SDK after each update. Run it while RL is open.
+2. The dump produces header files with all UE4 class layouts.
+3. Find these in the dump and update offsets.h:
+
+   - UWorld pointer:         scan for signature in offsets.h
+   - GameState offsets:      Engine/GameState.h in dump
+   - Car/Vehicle offsets:    TAGame/Vehicle_TA.h, TAGame/Car_TA.h
+   - Ball offsets:           TAGame/Ball_TA.h
+   - Boost component:       TAGame/CarComponent_Boost_TA.h
+   - Boost pads:             TAGame/VehiclePickup_Boost_TA.h
+
+4. The pattern signatures (sigs namespace) should survive most
+   updates, but verify them if the bot fails to attach.
+
+Alternatively, the bot can be modified to use BakkesMod's SDK
+interface for reading game state (see BakkesMod plugin API),
+which auto-updates. That approach requires BakkesMod running.
+
+EAC CONSIDERATIONS
+------------------
+This bot reads memory externally (ReadProcessMemory). EAC may or
+may not detect this depending on:
+- Whether EAC is in full or reduced mode for RL
+- Whether you're reading from the correct process
+- System-level detection of RPM calls
+
+For better stealth:
+- Use a kernel driver for memory reading (replace reader.cpp)
+- Map the driver manually to avoid detection
+- Use direct syscalls instead of WinAPI RPM
+
+The virtual controller (ViGEmBus) is a legitimate driver used by
+many applications and is NOT flagged by EAC.
+
+ARCHITECTURE
+------------
+    main.cpp          Entry point, CLI parsing
+    core/
+      bot.h/cpp       Main loop: read state → decide → execute → humanize → send
+      game_state.h    Game state structures (ball, cars, pads)
+      physics.h/cpp   Ball trajectory prediction, car physics simulation
+      input_state.h   Controller input structure
+    mechanics/
+      aerial.cpp      Aerial + fast aerial control
+      speed_flip.cpp  Speed flip kickoff/rotation
+      wave_dash.cpp   Wave dash for speed recovery
+      half_flip.cpp   180-degree turn mechanic
+      flip_reset.cpp  Flip reset aerial shots
+      flick.cpp       Front/45/musty/breezi flicks from dribble
+      dribble.cpp     Ball-on-car carrying
+      ceiling.cpp     Ceiling shot setup and execution
+      double_tap.cpp  Backboard read + follow-up aerial
+      recovery.cpp    Landing recovery with optional wave dash
+      kickoff.cpp     Speed flip kickoff for all positions
+    strategy/
+      strategy.cpp    SSL decision engine (rotation, challenges, shot selection)
+    humanization/
+      humanizer.cpp   Input smoothing, reaction time, mistakes, camera toggle
+    memory/
+      reader.cpp      External memory reader (ReadProcessMemory)
+      offsets.h       RL memory offsets (UPDATE AFTER EACH PATCH)
+    input/
+      controller.cpp  ViGEmBus virtual Xbox controller
