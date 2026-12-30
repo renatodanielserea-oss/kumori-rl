@@ -313,7 +313,7 @@ Vec3 Strategy::shadow_position(const GameState& state) const {
     Vec3 ball = state.ball.position;
 
     float shadow_y = goal.y + (ball.y - goal.y) * 0.3f;
-    Vec3 shadow = {ball.position.x * 0.7f, shadow_y, 17.f};
+    Vec3 shadow = {ball.x * 0.7f, shadow_y, 17.f};
 
     // Clamp to field
     shadow.x = std::clamp(shadow.x, -rl::FIELD_HALF_X + 500.f, rl::FIELD_HALF_X - 500.f);
