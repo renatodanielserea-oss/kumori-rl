@@ -33,3 +33,10 @@ add_executable(kumori-mw4 ${MW4_SOURCES})
 target_include_directories(kumori-mw4 PRIVATE ${CMAKE_SOURCE_DIR})
 target_compile_definitions(kumori-mw4 PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(kumori-mw4 PRIVATE psapi)
+
+# Warzone AI aim assist — separate target
+file(GLOB_RECURSE WZ_SOURCES "warzone/*.cpp")
+add_executable(kumori-wz ${WZ_SOURCES})
+target_include_directories(kumori-wz PRIVATE ${CMAKE_SOURCE_DIR})
+target_compile_definitions(kumori-wz PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_link_libraries(kumori-wz PRIVATE psapi)
